@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.temporary-channels-build-*/
+*.tgz
+*.tar.gz
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
