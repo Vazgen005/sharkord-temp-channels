@@ -1,7 +1,7 @@
 {
   "id": "temporary-channels",
   "name": "Temporary Channels",
-  "logo": "https://raw.githubusercontent.com/Vazgen005/sharkord-temp-channels/main/assets/logo.png",
+  "logo": "https://raw.githubusercontent.com/Vazgen005/sharkord-temp-channels/main/assets/logo.svg",
   "author": "Temporary Channels contributors",
   "description": "Click-to-create temporary voice channels with graphical owner controls.",
   "sdkVersion": 3,

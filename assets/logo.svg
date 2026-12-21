@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Temporary Channels</title>
+  <defs>
+    <linearGradient id="background" x2="100%" y2="100%">
+      <stop stop-color="#1a2c46"/>
+      <stop offset="1" stop-color="#0c162a"/>
+    </linearGradient>
+    <linearGradient id="bubble" y1="16%" x2="100%" y2="100%">
+      <stop stop-color="#84f1de"/>
+      <stop offset="0.4" stop-color="#3edbd0"/>
+      <stop offset="1" stop-color="#588bff"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="113" fill="url(#background)" stroke="#33445a" stroke-width="2"/>
+  <path d="M441 270 A185 185 0 1 1 256 71" stroke="#34546a" stroke-width="12" fill="none"/>
+  <path fill="none" stroke="#fbbd73" stroke-width="12" stroke-linecap="round"
+        d="M256 71 A185 185 0 0 1 288.825 73.935
+           M309.236 78.825 A185 185 0 0 1 339.829 91.083
+           M359.632 102.751 A185 185 0 0 1 385.179 123.57
+           M400.604 140.611 A185 185 0 0 1 418.784 168.1
+           M428.427 188.964 A185 185 0 0 1 437.586 220.622
+           M440.501 242.415 A185 185 0 0 1 440.637 244.41"/>
+  <circle cx="256" cy="71" r="10" fill="#ffbf77"/>
+  <circle cx="441" cy="256" r="12" fill="#ffbf77" stroke="#132136" stroke-width="5"/>
+  <path fill="url(#bubble)"
+        d="M166 181 H212 Q236 119 305 85 Q280 145 308 181 H346
+           A35 35 0 0 1 381 216 V301 A35 35 0 0 1 346 336 H264 L204 379
+           V336 H166 A35 35 0 0 1 131 301 V216 A35 35 0 0 1 166 181 Z"/>
+  <path fill="none" stroke="#142238" stroke-width="12" stroke-linecap="round"
+        d="M173 277 C191 277 193 245 213 245 C232 245 235 298 256 298
+           C277 298 277 232 299 232 C318 232 321 277 341 277"/>
+</svg>

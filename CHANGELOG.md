@@ -2,7 +2,7 @@
 
 ## 2.1.2
 
-- Add a transparent-corner logo to the Sharkord plugin menu.
+- Add an SVG logo with transparent corners to the Sharkord plugin menu.
 
 ## 2.1.1
 
