@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.1
+
+- Replace the welcome bot message with a silent, localized banner above voice chat.
+
+## 2.1.0
+
+- Mark sidebar lobbies with a plus and join the created or reused room directly.
+- Check lobby access server-side and report creation errors without leaving voice.
+
+## 2.0.8
+
+- Retry missed lobby moves for new and reused channels during the same lobby visit.
+- Give new channels at least five seconds for the initial connection.
+
+## 2.0.7
+
+- Migrated to Sharkord v0.0.35 (SDK 3) and updated the channel management page.
+- Builds now check the manifest against the vendored SDK version.
+
 ## 2.0.6
 
 - GPL-3.0 licensing and preserved third-party notices in distribution archives.

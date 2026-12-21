@@ -7,7 +7,7 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
-Verification checks formatting, TypeScript against the pinned Sharkord v0.0.34
+Verification checks formatting, TypeScript against the pinned Sharkord v0.0.35
 SDK/schema, server and browser tests, and the production archive.
 Packaging tests verify the archive layout, matching versions and included licenses.
 
@@ -33,11 +33,11 @@ are intentionally not shipped.
 
 ## Optional official-server smoke test
 
-Download the official **v0.0.34 Linux x64** binary, make it executable, then run:
+Download the official **v0.0.35 Linux x64** binary, make it executable, then run:
 
 ```sh
 bun run build
-bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.34
+bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.35
 ```
 
 The script verifies the release asset's SHA-256, extracts the actual archive,
@@ -71,7 +71,7 @@ Before deploying, test with two real clients:
 
 ## Русское резюме
 
-`bun run verify` проверяет форматирование, типы по SDK релиза v0.0.34, серверные
+`bun run verify` проверяет форматирование, типы по SDK релиза v0.0.35, серверные
 и браузерные тесты, затем создаёт архив. Тесты используют управляемое время,
 записывающий симулятор сервера и Happy DOM с настоящим React root.
 

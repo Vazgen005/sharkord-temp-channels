@@ -17,6 +17,11 @@ type Runtime = {
   deleting: boolean;
 };
 type Grant = { version: number; expires: number };
+const ownerPermissions = [
+  ChannelPermission.VIEW_CHANNEL,
+  ChannelPermission.JOIN,
+  ChannelPermission.SPEAK,
+];
 class Refusal extends Error {
   constructor(
     public key: Key,
@@ -37,7 +42,7 @@ export class Service {
   private pendingStartup = new Map<number, boolean>();
   private cleanupQueue: number[] = [];
   private cleanupRunning = false;
-  private observedVoice = new Map<number, number>();
+  private observedVoice = new Map<number, { id: number }>();
   constructor(
     readonly ctx: PluginContext<Contract>,
     readonly settings: () => Settings,
@@ -86,12 +91,15 @@ export class Service {
       this.log(`join occupancy unavailable for ${id}`, e);
       return;
     }
-    if (this.observedVoice.get(user) === id) return;
-    this.observedVoice.set(user, id);
-    this.background(() => this.joined(user, id));
+    if (this.observedVoice.get(user)?.id === id) return;
+    const visit = { id };
+    this.observedVoice.set(user, visit);
+    this.background(async () => {
+      if (this.observedVoice.get(user) === visit) await this.joined(user, id);
+    });
   }
   notifyLeave(user: number, id: number) {
-    if (this.observedVoice.get(user) === id) {
+    if (this.observedVoice.get(user)?.id === id) {
       try {
         if (!this.hostPeople(id).includes(user)) this.observedVoice.delete(user);
       } catch {
@@ -344,7 +352,7 @@ export class Service {
       if (r.deleting || !(await this.visible(user, r))) continue;
       const channel = await this.ctx.channels.get(r.record.id);
       if (!channel) continue;
-      const { passwordHash, passwordVersion, ...record } = r.record;
+      const { passwordHash, passwordVersion, ownerAccess, ...record } = r.record;
       result.push({
         ...record,
         name: channel.name,
@@ -584,6 +592,16 @@ export class Service {
     const r = this.tracks.get(id);
     if (!r || r.deleting || this.hostPeople(id).includes(user) || !r.people.delete(user)) return;
     if (r.record.owner === user && this.settings().transfer && r.people.size) {
+      if (r.record.ownerAccess) {
+        const { users } = await this.ctx.channels.getPermissions(id);
+        const access = users.find((entry) => entry.userId === user)?.permissions;
+        if (
+          access?.length === ownerPermissions.length &&
+          ownerPermissions.every((p) => access.includes(p))
+        )
+          await this.ctx.channels.clearPermissions(id, { userId: user });
+        delete r.record.ownerAccess;
+      }
       r.record.owner = r.people.values().next().value!;
     }
     if (!r.people.size) {
@@ -611,22 +629,90 @@ export class Service {
     this.notices.set(user, Date.now() + 5000);
     await this.ctx.messages.send(lobby, `<p>${this.say(key)}</p>`, { previews: false });
   }
+  private async moveFromLobby(user: number, visit: { id: number }, target: Runtime, attempt = 0) {
+    const id = target.record.id;
+    // voice.move only publishes a request. The client can ignore it while
+    // finishing its lobby join. Never retry across a leave/rejoin boundary.
+    const current = () =>
+      !this.stopped &&
+      this.observedVoice.get(user) === visit &&
+      this.tracks.get(id) === target &&
+      !target.deleting &&
+      target.record.owner === user &&
+      this.settings().lobbies.includes(visit.id);
+    if (!current() || !this.hostPeople(visit.id).includes(user)) return;
+    try {
+      await this.ctx.voice.move(user, id);
+    } catch (e) {
+      if (attempt === 3) this.log(`creator move failed for ${id}`, e);
+    }
+    if (attempt < 3 && current()) {
+      this.later(
+        () => this.background(() => this.moveFromLobby(user, visit, target, attempt + 1)),
+        500 * 2 ** attempt,
+      );
+    }
+  }
+  async visibleLobbies(user: number) {
+    const ids: number[] = [];
+    for (const id of this.settings().lobbies) {
+      const channel = await this.ctx.channels.get(id);
+      if (
+        channel?.type === ChannelType.VOICE &&
+        !channel.isDm &&
+        (await this.ctx.permissions.userCanInChannel(user, id, ChannelPermission.VIEW_CHANNEL))
+      )
+        ids.push(id);
+    }
+    return ids;
+  }
+  async createFromClick(user: number, lobbyId: number) {
+    if (!Number.isSafeInteger(lobbyId) || !this.settings().lobbies.includes(lobbyId))
+      throw new Refusal('invalid');
+    if (!(await this.ctx.permissions.userCanInChannel(user, lobbyId, ChannelPermission.JOIN)))
+      throw new Refusal('forbidden');
+    const room = await this.provision(user, lobbyId);
+    const channelId = room.record.id;
+    // A direct join has no moderator move grant. Only grant the owner access
+    // to their own private room, never overwrite a configured user override.
+    if (!(await this.ctx.permissions.userCanInChannel(user, channelId, ChannelPermission.JOIN))) {
+      const channel = await this.ctx.channels.get(channelId);
+      if (
+        !channel?.private ||
+        (await this.ctx.channels.getPermissions(channelId)).users.some(
+          (entry) => entry.userId === user,
+        )
+      )
+        throw new Refusal('forbidden');
+      await this.ctx.channels.setPermissions(channelId, { userId: user }, ownerPermissions);
+      room.record.ownerAccess = true;
+      await this.save(room);
+    }
+    if (!room.people.size) this.arm(room, Math.max(5000, this.delay(room.record) * 1000));
+    return { channelId };
+  }
+  // Fallback for clients that join through the host without the sidebar plugin.
   async create(user: number, lobbyId: number) {
-    // All mutations share a queue: this is both the per-user mutex and the
-    // category-number/server-cap mutex. Revalidate queued triggers against voice.
+    const visit = this.observedVoice.get(user);
+    if (!this.hostPeople(lobbyId).includes(user)) return;
+    try {
+      const room = await this.provision(user, lobbyId);
+      if (visit?.id === lobbyId) await this.moveFromLobby(user, visit, room);
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      if (e.key !== 'missing') await this.refusal(user, lobbyId, e.key);
+    }
+  }
+  // Both entry paths run on the same mutation queue for caps and numbering.
+  private async provision(user: number, lobbyId: number): Promise<Runtime> {
     const s = this.settings();
     const lobby = await this.ctx.channels.get(lobbyId);
-    if (
-      !s.lobbies.includes(lobbyId) ||
-      !lobby ||
-      lobby.type !== ChannelType.VOICE ||
-      !this.hostPeople(lobbyId).includes(user)
-    )
-      return;
+    if (!s.lobbies.includes(lobbyId) || !lobby || lobby.type !== ChannelType.VOICE || lobby.isDm)
+      throw new Refusal('missing');
     if (!(await this.ctx.permissions.userCan(user, Permission.JOIN_VOICE_CHANNELS)))
-      return this.refusal(user, lobbyId, 'voice');
+      throw new Refusal('voice');
     const person = await this.ctx.users.get(user);
-    if (!person) return;
+    if (!person) throw new Refusal('missing');
     if (s.roles.length) {
       let allowed = false;
       for (const role of s.roles)
@@ -634,19 +720,15 @@ export class Service {
           allowed = true;
           break;
         }
-      if (!allowed) return this.refusal(user, lobbyId, 'role');
+      if (!allowed) throw new Refusal('role');
     }
     const owned = [...this.tracks.values()].filter((r) => r.record.owner === user && !r.deleting);
-    if (s.reuse && owned.length) {
-      await this.ctx.voice.move(user, owned[0]!.record.id);
-      return;
-    }
-    if (s.userCap && owned.length >= s.userCap) return this.refusal(user, lobbyId, 'userCap');
-    if (s.totalCap && this.tracks.size >= s.totalCap)
-      return this.refusal(user, lobbyId, 'totalCap');
+    if (s.reuse && owned.length) return owned[0]!;
+    if (s.userCap && owned.length >= s.userCap) throw new Refusal('userCap');
+    if (s.totalCap && this.tracks.size >= s.totalCap) throw new Refusal('totalCap');
     const last = await this.ctx.storage.get<number>(`cooldown:${user}`);
     if (typeof last === 'number' && Date.now() - last < s.cooldown * 1000)
-      return this.refusal(user, lobbyId, 'cooldown');
+      throw new Refusal('cooldown');
     let category = (await this.ctx.categories.list()).find((c) => c.name === s.category);
     if (!category) category = await this.ctx.categories.create(s.category);
     const used = new Set(
@@ -686,7 +768,9 @@ export class Service {
       throw e;
     }
     this.changed();
-    this.arm(r);
+    // Allow time for the browser to follow the move even with zero delete delay.
+    // Once occupied, the normal last-leave timer uses the configured delay.
+    this.arm(r, Math.max(5000, this.delay(record) * 1000));
     await this.ctx.storage.set(`cooldown:${user}`, Date.now());
     if (s.topic) {
       try {
@@ -697,19 +781,6 @@ export class Service {
         this.log(`topic update failed for ${channel.id}`, e);
       }
     }
-    try {
-      await this.ctx.messages.send(
-        channel.id,
-        `<p>${this.say('welcome', undefined, { seconds: this.delay(record) })}</p>`,
-        { previews: false, components: [{ name: 'controls', props: { channelId: channel.id } }] },
-      );
-    } catch (e) {
-      this.log(`welcome message failed for ${channel.id}`, e);
-    }
-    try {
-      await this.ctx.voice.move(user, channel.id);
-    } catch (e) {
-      this.log(`creator move failed for ${channel.id}; cleanup timer remains armed`, e);
-    }
+    return r;
   }
 }

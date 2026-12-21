@@ -106,6 +106,26 @@ export class Host {
         error: (...args: any[]) => record('error', ...args),
       },
       channels: {
+        getPermissions: async (id: number) => ({
+          users: [...this.viewers]
+            .filter((key) => key.startsWith(`${id}:`))
+            .map((key) => ({
+              userId: Number(key.split(':')[1]),
+              permissions: ['VIEW_CHANNEL', 'JOIN', 'SPEAK'],
+            })),
+          roles: [],
+        }),
+        setPermissions: async (
+          id: number,
+          { userId }: { userId: number },
+          permissions: string[],
+        ) => {
+          record('permissions', id, userId, permissions);
+          this.viewers.add(`${id}:${userId}`);
+        },
+        clearPermissions: async (id: number, { userId }: { userId: number }) => {
+          this.viewers.delete(`${id}:${userId}`);
+        },
         list: async () => [...this.channels.values()],
         get: async (id: number) => this.channels.get(id),
         create: async (input: any) => {

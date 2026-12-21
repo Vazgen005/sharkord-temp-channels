@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 const binary = process.argv[2];
 const manifest = await Bun.file('manifest.json').json();
 if (!binary)
-  throw new Error('Usage: bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.34');
+  throw new Error('Usage: bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.35');
 const digest = createHash('sha256')
   .update(
     await Bun.file(binary)
@@ -15,8 +15,8 @@ const digest = createHash('sha256')
       .then((b) => Buffer.from(b)),
   )
   .digest('hex');
-if (digest !== '87ae59bf1e9bca56eb5f593c4b2ecc622f8b23ed1d24a60ca5a9bbd7ba0b864a')
-  throw new Error('Not the verified v0.0.34 Linux x64 release binary');
+if (digest !== '54682085034cf36d697cd879a83c29951cfbd0252ecb5e0ca948b0805c9da1a2')
+  throw new Error('Not the verified v0.0.35 Linux x64 release binary');
 const data = await mkdtemp(join(tmpdir(), 'temporary-channels-smoke-'));
 try {
   await mkdir(`${data}/plugins/temporary-channels`, { recursive: true, mode: 0o700 });
@@ -141,7 +141,7 @@ try {
   )
     throw new Error('Real released-host startup left a stale track');
   reconciled.close();
-  console.log(`PASS: official Sharkord v0.0.34 binary loaded ${manifest.id}@${manifest.version}.`);
+  console.log(`PASS: official Sharkord v0.0.35 binary loaded ${manifest.id}@${manifest.version}.`);
   console.log(
     'PASS: real cold-boot reconciliation deleted the tracked empty voice channel and preserved the untracked channel.',
   );

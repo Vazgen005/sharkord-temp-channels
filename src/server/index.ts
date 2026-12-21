@@ -19,7 +19,17 @@ export async function onLoad(ctx: PluginContext<Contract>) {
       name: 'list',
       executes: (caller) =>
         instance.answer(caller, () =>
-          instance.enqueue(async () => ({ channels: await instance.list(caller.userId) })),
+          instance.enqueue(async () => ({
+            channels: await instance.list(caller.userId),
+            lobbies: await instance.visibleLobbies(caller.userId),
+          })),
+        ),
+    });
+    ctx.actions.register({
+      name: 'create',
+      executes: (caller, payload) =>
+        instance.answer(localizedCaller(caller, payload?.locale), () =>
+          instance.enqueue(() => instance.createFromClick(caller.userId, payload?.lobby)),
         ),
     });
     ctx.actions.register({

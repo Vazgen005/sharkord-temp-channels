@@ -1,6 +1,16 @@
 # Released-host capability audit
 
-Target: **Sharkord v0.0.34**, SDK **2**.
+Target: **Sharkord v0.0.35**, SDK **3**.
+
+Release tag: <https://github.com/Sharkord/sharkord/tree/v0.0.35>
+
+Resolved commit: `0ab00eb30cfe7087b6c63fd7f96773974acac931`
+
+The build checks `sdkVersion` against `packages/shared/src/plugins/manifest.ts`.
+The public channels page now accepts the SDK 3 page contract through a wrapper;
+only the server settings tab passes the admin flag to the shared view.
+
+## Historical SDK 2 capability audit
 
 On 2026-12-14, `https://api.github.com/repos/Sharkord/sharkord/releases/latest`
 returned `v0.0.34` (published 2026-12-13). The source was fetched by tag, not
@@ -53,7 +63,7 @@ All source paths below refer to that tag:
 ## Vendored typecheck
 
 `vendor/packages/plugin-sdk/src/`, `vendor/packages/shared/src/`, and
-`vendor/apps/server/src/db/schema.ts` were copied from the exact release.
+`vendor/apps/server/src/db/schema.ts` were copied from v0.0.35.
 The host schema is needed because released shared table types infer their
 shapes from it; this avoids replacing real host types with hand-written stubs.
 
@@ -72,10 +82,10 @@ or an SDK-version-only compatibility assumption.
 ## Official binary smoke test
 
 Official asset:
-<https://github.com/Sharkord/sharkord/releases/download/v0.0.34/sharkord-linux-x64>
+<https://github.com/Sharkord/sharkord/releases/download/v0.0.35/sharkord-linux-x64>
 
 SHA-256:
-`87ae59bf1e9bca56eb5f593c4b2ecc622f8b23ed1d24a60ca5a9bbd7ba0b864a`
+`54682085034cf36d697cd879a83c29951cfbd0252ecb5e0ca948b0805c9da1a2`
 
 The checksum was verified against GitHub's release-asset digest and is checked
 again by `scripts/smoke-release.ts`. That script boots the actual released binary

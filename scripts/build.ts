@@ -1,8 +1,11 @@
 import { mkdir, mkdtemp, copyFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PLUGIN_SDK_VERSION } from '../vendor/packages/shared/src/plugins/manifest';
 
 const manifest = await Bun.file('manifest.json').json();
 const pkg = await Bun.file('package.json').json();
+if (manifest.sdkVersion !== PLUGIN_SDK_VERSION)
+  throw new Error(`Manifest must target the vendored Sharkord SDK v${PLUGIN_SDK_VERSION}`);
 if (pkg.version !== manifest.version) throw new Error('Package and manifest versions must match');
 const filename = `${manifest.id}-${manifest.version}.tar.gz`;
 const staging = await mkdtemp('.temporary-channels-build-');

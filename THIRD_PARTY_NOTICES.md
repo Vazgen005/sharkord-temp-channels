@@ -4,8 +4,8 @@ This project is licensed under **GPL-3.0-only**; see [LICENSE](LICENSE).
 Vendored Sharkord code and dependencies retain their original licenses.
 
 The vendored SDK/shared sources are from
-[Sharkord v0.0.34](https://github.com/Sharkord/sharkord/tree/v0.0.34),
-commit `861725e8368a5a88f439d767d118985384dc44ec`. Their original license
+[Sharkord v0.0.35](https://github.com/Sharkord/sharkord/tree/v0.0.35),
+commit `0ab00eb30cfe7087b6c63fd7f96773974acac931`. Their original license
 is also preserved in `vendor/LICENSE`. The shared barrel omits the unused
 application-router export; upstream tests and fixtures are not included.
 See `docs/RELEASE.md` for the compatibility audit.

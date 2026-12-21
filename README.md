@@ -2,11 +2,11 @@
 
 [Русский](README.ru.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-TeamSpeak-style temporary voice channels for **Sharkord v0.0.34**, SDK 2.
-Join a lobby to create your own voice channel. Manage it through Sharkord's
+TeamSpeak-style temporary voice channels for **Sharkord v0.0.35**, SDK 3.
+Click a **+** lobby to create your own voice channel. Manage it through Sharkord's
 interface; the plugin deletes it automatically after it becomes empty.
 
-- Sidebar page, admin tab and welcome-message controls.
+- Sidebar page, admin tab and voice chat banner controls.
 - Password protection, soft participant limits and automatic ownership transfer.
 - English/Russian localization follows the client's language.
 - Persistent tracking, permission checks and restart reconciliation.
@@ -23,7 +23,7 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
-The build leaves only `dist/temporary-channels-2.0.6.tar.gz`. The archive contains
+The build leaves only `dist/temporary-channels-2.1.1.tar.gz`. The archive contains
 the manifest, server/client bundles, GPL license and third-party notices.
 
 Extract the archive into your Sharkord data directory under
@@ -39,8 +39,8 @@ plugins/temporary-channels/
 ```
 
 Enable plugins in Sharkord's server settings, enable Temporary Channels, and
-give the intended roles **Use plugins** and access to its `list`, `manage`,
-and `enter` actions. Actions still enforce authorization on the server.
+give the intended roles **Use plugins**. The `list`, `create`, `manage`, and `enter`
+actions enforce authorization on the server.
 Select voice lobby channels in the plugin's Settings tab.
 
 **Restart the Sharkord server after every rebuild/replacement.** A rebuild is
@@ -58,9 +58,12 @@ Manually removing tracking records deliberately relinquishes deletion authority.
 
 ## Use
 
-Join a configured voice lobby. If your permissions, roles, caps, and cooldown
-allow it, the plugin creates a channel and requests a move into it. If reuse
-is enabled, it moves you to your existing channel instead.
+Click a lobby marked **+** in the sidebar. The server checks lobby access,
+voice permission, roles, caps and cooldown. Your browser joins the new room
+directly, or your existing room if reuse is enabled. A refusal leaves your
+current call intact. Keep the topbar and channel list item components enabled.
+Clients without the sidebar integration can still join the lobby to trigger
+creation and a server move. New rooms get at least five seconds for entry.
 
 The channel has a deletion timer **from creation**, including when the move
 fails. Joining cancels it; the last departure starts the full delay again.
@@ -73,12 +76,13 @@ or unreadable occupancy is never interpreted as empty.
 - **Plugin administration → Channels tab:** the same permission-filtered
   interface, including seconds empty (`-1` when occupied), participant
   count, owner, delay, limit, password and lock flags. Channel managers see all.
-- **Welcome message:** an attached panel with status and owner/manager controls.
+- **Voice chat banner:** expand the banner above chat for status and controls.
+  Creating a room posts no welcome message and generates no message notifications.
 
 Owners and channel managers can rename, set a soft participant limit,
 lock/unlock, set/clear a password, or delete. Delete delay is shown and edited
 only in the plugin's **administration Channels tab**, not on the sidebar page
-or welcome-message panel. Editing it requires **Manage plugins** as well as
+or chat banner. Editing it requires **Manage plugins** as well as
 channel management rights, checked on every server request.
 Manual ownership transfer is unavailable; automatic transfer on owner departure
 remains controlled by the `transfer` setting.
@@ -170,7 +174,7 @@ takes precedence; changing it while empty restarts its full timer. No delay
 is inherited from a lobby. Categories and lobbies are re-resolved, and selected
 roles are checked for continued existence.
 
-Public welcome/refusal messages use English because the voice-event API has
+Public refusal messages use English because the voice-event API has
 no requesting-client language context. Private action replies and GUI labels
 follow Sharkord's selected client language. UI actions send the current locale
 so replies do not depend on the host's older session-language snapshot.
@@ -182,7 +186,7 @@ fall back to English.
 Startup removes orphan records and reads real occupancy. Occupied channels
 are retained without timers. Empty ones are deleted in a paced background
 batch by default, or resume their elapsed empty delay when `startupDelete`
-is off. On a cold v0.0.34 boot, plugins load before voice runtimes; reconciliation
+is off. On a cold v0.0.35 boot, plugins load before voice runtimes; reconciliation
 waits for `voice:runtime_initialized`, with a safe retry if needed.
 
 Only records created/tracked by this plugin grant deletion authority.
@@ -201,10 +205,9 @@ cleanup; the plugin will not later guess that it owns it.
   Other host join surfaces or a disabled UI can take the degraded path above.
 - **No native participant cap:** the plugin enforces a **soft** limit on voluntary
   joins. Concurrent joins can race; moderator/plugin moves intentionally bypass it.
-- **No native ownership:** ownership is durable plugin data; it does not grant
-  native Sharkord channel permissions. A private channel may not be visible to
-  its owner in the native sidebar; creation's moderator move reveals it while
-  connected. Its owner can still manage/unlock it through the plugin page.
+- **Private rooms:** direct entry can grant the owner view, join and speak
+  access. Existing user overrides are preserved. Ownership transfer removes
+  the plugin's unchanged grant from the previous owner.
 - **No nested subchannels:** one category with a flat list of voice channels.
 - **No join-time input hook:** prompts run in the browser, never in the hook.
 - **No server-initiated voice connection:** moves require an existing connection;
@@ -223,7 +226,7 @@ cleanup; the plugin will not later guess that it owns it.
 ```sh
 bun run verify
 # Optional real released-server smoke test, using an isolated temporary directory:
-bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.34
+bun scripts/smoke-release.ts /path/to/sharkord-linux-x64-v0.0.35
 ```
 
 See [test evidence](docs/TESTING.md) for what was executed and what still needs

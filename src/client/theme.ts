@@ -1,6 +1,12 @@
 // Scoped styles use the same semantic tokens as Sharkord v0.0.34's UI package.
 // Ship inside the JS bundle: the released host only serves client/index.js.
 const css = `
+[data-testid="channel-item"]:has([data-tc-lobby]) > :first-child:not(:has([data-tc-lobby])){display:none}
+[data-testid="channel-item"]:has([data-tc-lobby])::before{
+  content:"";flex:0 0 16px;height:16px;
+  background:linear-gradient(currentColor,currentColor) center/14px 2px no-repeat,
+             linear-gradient(currentColor,currentColor) center/2px 14px no-repeat;
+}
 .tc-page,.tc-card,.tc-overlay,.tc-dialog{color:var(--foreground);font-family:inherit;font-size:14px;line-height:1.5}
 .tc-page *,.tc-card *,.tc-overlay *,.tc-dialog *{box-sizing:border-box}
 .tc-page{height:100%;width:100%;overflow:auto;padding:24px}
@@ -10,6 +16,10 @@ const css = `
 .tc-page h1{font-size:20px;line-height:28px;font-weight:600;margin:0}
 .tc-muted{color:var(--muted-foreground);font-size:13px}
 .tc-page-description{margin:4px 0 0}
+.tc-banner{padding:10px 12px;border-bottom:1px solid var(--border);max-height:45vh;overflow-y:auto;font-size:13px;line-height:1.5}
+.tc-banner > p{margin:0;color:var(--muted-foreground)}
+.tc-banner summary{margin-top:4px;font-weight:500;cursor:pointer;color:var(--foreground)}
+.tc-banner .tc-card{margin:8px 0 0}
 .tc-card{background:var(--card);color:var(--card-foreground);border:1px solid var(--border);border-radius:var(--radius);margin:0 0 16px;overflow:hidden}
 .tc-card-header{align-items:flex-start;justify-content:space-between;padding:20px 20px 16px}
 .tc-card h3{margin:0;font-size:16px;line-height:24px;font-weight:600;overflow-wrap:anywhere}

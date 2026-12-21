@@ -10,8 +10,9 @@ export type Track = {
   limit: number;
   passwordHash?: string;
   passwordVersion: number;
+  ownerAccess?: boolean;
 };
-export type ChannelView = Omit<Track, 'passwordHash' | 'passwordVersion'> & {
+export type ChannelView = Omit<Track, 'passwordHash' | 'passwordVersion' | 'ownerAccess'> & {
   hasPassword: boolean;
   locked: boolean;
   canManage: boolean;
@@ -33,7 +34,11 @@ export type EntryResult = { channelId: number; join: boolean };
 export type Push = { type: 'changed' } | { type: 'password'; channelId: number };
 export type Contract = {
   actions: {
-    list: { payload: void; response: Reply<{ channels: ChannelView[] }> };
+    list: { payload: void; response: Reply<{ channels: ChannelView[]; lobbies: number[] }> };
+    create: {
+      payload: { lobby: number; locale?: 'en' | 'ru' };
+      response: Reply<{ channelId: number }>;
+    };
     manage: { payload: Request; response: Reply<string> };
     enter: {
       payload: { channel: string | number; password: string; locale?: 'en' | 'ru' };

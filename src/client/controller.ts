@@ -9,7 +9,7 @@ export type Bridge = {
     ownUserId?: number;
     channels: { id: number; name: string }[];
   };
-  list(): Promise<Reply<{ channels: ChannelView[] }>>;
+  list(): Promise<Reply<{ channels: ChannelView[]; lobbies: number[] }>>;
   enter(channel: number, password: string): Promise<Reply<EntryResult>>;
   select(id: number): void;
   push(handler: (data: Push) => void): () => void;
@@ -17,6 +17,8 @@ export type Bridge = {
 const rowSelector = '[data-testid="channel-item"]';
 export class Controller {
   channels: ChannelView[] = [];
+  lobbies = new Set<number>();
+  private create?: (id: number) => void;
   private stopped = false;
   private running = false;
   private releaseTheme?: () => void;
@@ -73,6 +75,7 @@ export class Controller {
         const reply = await this.bridge.list();
         if (!this.stopped && reply.ok) {
           this.channels = reply.data.channels;
+          this.lobbies = new Set(reply.data.lobbies);
           this.emit();
         }
       } catch {
@@ -83,8 +86,9 @@ export class Controller {
     });
     return this.refreshing;
   }
-  start() {
+  start(create?: (id: number) => void) {
     if (this.running) return;
+    this.create = create;
     this.running = true;
     this.releaseTheme = mountTheme(this.document);
     this.stopped = false;
@@ -102,6 +106,8 @@ export class Controller {
     }, 5000);
   }
   stop() {
+    this.create = undefined;
+    this.lobbies.clear();
     this.running = false;
     this.releaseTheme?.();
     this.releaseTheme = undefined;
@@ -115,7 +121,8 @@ export class Controller {
     this.dialog?.remove();
     this.dialog = undefined;
     this.updateDialogLanguage = undefined;
-    this.listeners.clear();
+    // Sidebar markers may outlive the topbar. Each unsubscribes on unmount.
+    this.emit();
   }
   private identify(row: Element): number | undefined {
     const markers = row.querySelectorAll<HTMLElement>('[data-temporary-channel]');
@@ -140,6 +147,14 @@ export class Controller {
     if (id === undefined) return;
     if (this.bypass === id) {
       this.bypass = undefined;
+      return;
+    }
+    if (this.create && this.lobbies.has(id)) {
+      const control = target.closest('button,a,input,[role="button"]');
+      if (control && row.contains(control) && control !== row) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.create(id);
       return;
     }
     const channel = this.channels.find((c) => c.id === id);

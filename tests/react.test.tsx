@@ -54,18 +54,45 @@ test('real React root: release-shaped sidebar click is intercepted, GUI controls
   };
   let joins = 0;
   let current = 5;
+  const direct: number[] = [];
+  const selected: number[] = [];
+  const errors: string[] = [];
+  let published = false;
+  let publish = () => {};
   let receive: (data: any) => void = () => {};
   (browser as any).__SHARKORD_REACT__ = React;
   (browser as any).__SHARKORD_STORE__ = {
     getState: () => ({
-      channels: [{ id: 10, name: 'Room' }],
+      channels: [
+        { id: 10, name: 'Room' },
+        { id: 1, name: 'Lobby' },
+        ...(published ? [{ id: 12, name: 'Mine' }] : []),
+      ],
+      channelPermissions: published ? { 12: ['JOIN'] } : {},
       currentVoiceChannelId: current,
       ownUserId: 2,
     }),
+    subscribe: (fn: () => void) => {
+      publish = fn;
+      return () => {
+        publish = () => {};
+      };
+    },
+    hooks: {
+      useVoiceControls: () => ({
+        join: async (id: number) => {
+          direct.push(id);
+          current = id;
+          return true;
+        },
+      }),
+      useToast: () => ({ error: (message: string) => errors.push(message) }),
+    },
     actions: {
       executePluginAction: async (_plugin: string, action: string, payload: any) => {
         calls.push({ action, payload });
-        if (action === 'list') return { ok: true, data: { channels } };
+        if (action === 'list') return { ok: true, data: { channels, lobbies: [1] } };
+        if (action === 'create') return { ok: true, data: { channelId: 12 } };
         if (action === 'enter')
           return payload.password === 'correct'
             ? { ok: true, data: { channelId: 10, join: true } }
@@ -82,9 +109,7 @@ test('real React root: release-shaped sidebar click is intercepted, GUI controls
           receive = () => {};
         };
       },
-      selectChannel: () => {
-        throw new Error('Selecting is not joining');
-      },
+      selectChannel: (id: number) => selected.push(id),
     },
   };
   try {
@@ -106,11 +131,43 @@ test('real React root: release-shaped sidebar click is intercepted, GUI controls
             <span className="truncate">Room</span>
             <Marker channelId={10} />
           </div>
-          <Page />
+          <div
+            data-testid="channel-item"
+            id="lobby"
+            onClick={() => {
+              joins++;
+              current = 1;
+            }}
+          >
+            <svg className="lucide-volume-2" />
+            <div>
+              <span className="truncate">Lobby</span>
+              <Marker channelId={1} />
+            </div>
+          </div>
+          <Page params={{}} />
         </>,
       );
     });
     const row = document.querySelector<HTMLElement>('[data-testid=channel-item]')!;
+    const lobby = document.querySelector<HTMLElement>('#lobby')!;
+    expect(lobby.querySelector('[data-tc-lobby]')).not.toBeNull();
+    expect(row.querySelector('[data-tc-lobby]')).toBeNull();
+    await React.act(async () => {
+      lobby.click();
+      lobby.click();
+    });
+    expect(calls.filter((c) => c.action === 'create').map((c) => c.payload.lobby)).toEqual([1]);
+    expect(current).toBe(5);
+    expect(direct).toEqual([]);
+    await React.act(async () => {
+      published = true;
+      publish();
+    });
+    expect(direct).toEqual([12]);
+    expect(selected).toEqual([12]);
+    expect(errors).toEqual([]);
+    current = 5;
     await React.act(async () => {
       row.click();
     });
@@ -184,18 +241,21 @@ test('real React root: release-shaped sidebar click is intercepted, GUI controls
       adminRoot.unmount();
     });
     adminContainer.remove();
-    const messageContainer = document.createElement('div');
-    document.body.append(messageContainer);
-    const messageRoot = createRoot(messageContainer);
-    const Controls = ui.messageComponents.controls!;
+    const bannerContainer = document.createElement('div');
+    document.body.append(bannerContainer);
+    const bannerRoot = createRoot(bannerContainer);
+    const Banner = ui.components.channel_banner![0]!;
     await React.act(async () => {
-      messageRoot.render(<Controls messageId={1} channelId={10} props={{}} />);
+      bannerRoot.render(<Banner channelId={1} />);
     });
-    expect(messageContainer.textContent).not.toContain('Delete delay (seconds)');
+    expect(bannerContainer.childElementCount).toBe(0);
     await React.act(async () => {
-      messageRoot.unmount();
+      bannerRoot.render(<Banner channelId={10} />);
     });
-    messageContainer.remove();
+    expect(bannerContainer.textContent).toContain('10 s without participants');
+    expect(bannerContainer.querySelector('summary')?.textContent).toBe('Channel controls');
+    expect(bannerContainer.textContent).toContain('Unlock');
+    expect(bannerContainer.textContent).not.toContain('Delete delay (seconds)');
     expect(document.querySelector('select')).toBeNull();
     const changeClientLanguage = async (locale: string) => {
       await React.act(async () => {
@@ -206,6 +266,11 @@ test('real React root: release-shaped sidebar click is intercepted, GUI controls
       });
     };
     await changeClientLanguage('ru');
+    expect(bannerContainer.textContent).toContain('Управление каналом');
+    await React.act(async () => {
+      bannerRoot.unmount();
+    });
+    bannerContainer.remove();
     expect(document.querySelector('h1')!.textContent).toBe('Временные каналы');
     expect(document.body.textContent).toContain('Мягкий лимит участников');
     expect(document.body.textContent).not.toContain('Возраст (сек.)');

@@ -1,9 +1,4 @@
-import type {
-  TPluginStore,
-  TPluginComponentsMapBySlotId,
-  TPluginMessageComponentsMap,
-  TPluginTabs,
-} from '@sharkord/plugin-sdk';
+import type { TPluginStore, TPluginComponentsMapBySlotId, TPluginTabs } from '@sharkord/plugin-sdk';
 import type { TPluginPages } from '../../vendor/packages/shared/src/plugins/components';
 import type { ChannelView, Contract, Operation } from '../shared';
 import type * as ReactTypes from 'react';
@@ -36,10 +31,68 @@ const controller = new Controller(document, {
   select: (id) => store.actions.selectChannel(id),
   push: (fn) => store.actions.onPush(pluginId, (data) => fn(data as Contract['push'])),
 });
+// The channel publication and the action response travel independently.
+function waitForRoom(id: number, signal: AbortSignal) {
+  return new Promise<boolean>((resolve) => {
+    const finish = (ready: boolean) => {
+      clearTimeout(timer);
+      unsubscribe();
+      signal.removeEventListener('abort', cancel);
+      resolve(ready);
+    };
+    const cancel = () => finish(false);
+    const check = () => {
+      const state = store.getState();
+      if (
+        state.channels.some((c) => c.id === id) &&
+        state.channelPermissions[id]?.some((p) => p === 'JOIN')
+      )
+        finish(true);
+    };
+    const timer = setTimeout(cancel, 3500);
+    const unsubscribe = store.subscribe(check);
+    signal.addEventListener('abort', cancel);
+    check();
+  });
+}
 function Global() {
+  const voice = store.hooks.useVoiceControls();
+  const toast = store.hooks.useToast();
+  const controls = React.useRef({ voice, toast });
+  controls.current = { voice, toast };
   React.useEffect(() => {
-    controller.start();
-    return () => controller.stop();
+    const abort = new AbortController();
+    const { signal } = abort;
+    let pending = false;
+    controller.start(async (lobby) => {
+      if (pending) return;
+      pending = true;
+      const initial = store.getState().currentVoiceChannelId;
+      try {
+        const reply = await call('create', { lobby });
+        if (signal.aborted) return;
+        if (!reply.ok) {
+          controls.current.toast.error(reply.error);
+          return;
+        }
+        const id = reply.data.channelId;
+        const ready = await waitForRoom(id, signal);
+        if (signal.aborted || store.getState().currentVoiceChannelId !== initial) return;
+        if (!ready || (initial !== id && !(await controls.current.voice.join(id)))) {
+          if (!signal.aborted) controls.current.toast.error(controller.t('joinFailed'));
+          return;
+        }
+        if (!signal.aborted) store.actions.selectChannel(id);
+      } catch {
+        if (!signal.aborted) controls.current.toast.error(controller.t('error'));
+      } finally {
+        pending = false;
+      }
+    });
+    return () => {
+      abort.abort();
+      controller.stop();
+    };
   }, []);
   return null;
 }
@@ -351,24 +404,41 @@ function Page({ admin = false }: { admin?: boolean }) {
 function AdminPage() {
   return <Page admin />;
 }
-function MessagePanel({ channelId }: { channelId: number }) {
+function ChannelBanner({ channelId }: { channelId: number }) {
   const channel = useChannels().find((c) => c.id === channelId);
-  return channel ? <Card channel={channel} /> : null;
+  if (!channel) return null;
+  return (
+    <aside className="tc-banner" key={channelId}>
+      <p>{controller.t('welcome', { seconds: channel.effectiveDelay })}</p>
+      <details>
+        <summary>{controller.t(channel.canManage ? 'controls' : 'details')}</summary>
+        <Card channel={channel} />
+      </details>
+    </aside>
+  );
 }
 // Host navigation labels are read once when the module loads; page/dialog
 // labels subscribe to subsequent changes in Sharkord's client language.
+function ChannelMarker({ channelId }: { channelId: number }) {
+  const lobby = React.useSyncExternalStore(controller.subscribe, () =>
+    controller.lobbies.has(channelId),
+  );
+  return (
+    <span
+      data-temporary-channel={channelId}
+      data-tc-lobby={lobby || undefined}
+      aria-hidden="true"
+    />
+  );
+}
 export const components: TPluginComponentsMapBySlotId = {
   topbar_right: [Global],
-  channel_list_item: [
-    ({ channelId }) => <span data-temporary-channel={channelId} aria-hidden="true" />,
-  ],
+  channel_list_item: [ChannelMarker],
+  channel_banner: [ChannelBanner],
 };
 export const pages: TPluginPages = [
-  { id: 'channels', label: controller.t('title'), component: Page },
+  { id: 'channels', label: controller.t('title'), component: () => <Page /> },
 ];
 export const tabs: TPluginTabs = [
   { id: 'channels', label: controller.t('channels'), component: AdminPage },
 ];
-export const messageComponents: TPluginMessageComponentsMap = {
-  controls: ({ channelId }) => <MessagePanel channelId={channelId} />,
-};

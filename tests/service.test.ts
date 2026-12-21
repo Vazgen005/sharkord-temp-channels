@@ -22,9 +22,7 @@ describe('channel lifecycle', () => {
     const actions = host.calls.map((c) => c.action);
     expect(actions.indexOf('persist')).toBeLessThan(actions.indexOf('push'));
     expect(actions.indexOf('push')).toBeLessThan(actions.indexOf('move'));
-    expect(host.messages[0][2].components).toEqual([
-      { name: 'controls', props: { channelId: id } },
-    ]);
+    expect(host.messages).toHaveLength(0);
     await advance(9999);
     expect(host.channels.has(id)).toBe(true);
     await advance(1);
@@ -131,13 +129,48 @@ describe('channel lifecycle', () => {
   test('all timers are cleared on unload', async () => {
     host.failMove = true;
     await host.create();
-    expect(clock.tasks.size).toBe(1);
+    expect(clock.tasks.size).toBe(2); // deletion and pending lobby move
     await host.service.stop();
     expect(clock.tasks.size).toBe(0);
   });
 });
 
 describe('creation and management', () => {
+  test('click creates and reuses without a voice session and checks lobby access on each request', async () => {
+    const click = () => host.service.createFromClick(1, 1);
+    expect(await host.service.visibleLobbies(1)).toEqual([1]);
+    await expect(host.service.createFromClick(1, 99)).rejects.toThrow();
+    host.channels.get(1).private = true;
+    expect(await host.service.visibleLobbies(1)).toEqual([]);
+    await expect(click()).rejects.toThrow();
+    host.viewers.add('1:1');
+    host.settings.roles = [99];
+    await expect(click()).rejects.toThrow();
+    expect(host.service.tracks.size).toBe(0);
+    host.settings.roles = [];
+    const room = await click();
+    expect(await click()).toEqual(room);
+    expect(host.messages).toHaveLength(0);
+    expect(host.service.tracks.size).toBe(1);
+    expect(host.occupancy.get(1)).toEqual([]);
+    expect(host.calls.some((c) => c.action === 'move')).toBe(false);
+    host.settings.reuse = false;
+    await expect(click()).rejects.toThrow();
+  });
+  test('private click grants direct voice access only to the owner until transfer', async () => {
+    host.settings.private = true;
+    host.settings.transfer = true;
+    const { channelId } = await host.service.createFromClick(1, 1);
+    expect(host.viewers.has(`${channelId}:1`)).toBe(true);
+    expect(host.viewers.has(`${channelId}:2`)).toBe(false);
+    host.join(1, channelId);
+    host.join(2, channelId);
+    await host.flush();
+    host.leave(1);
+    await host.flush();
+    expect(host.viewers.has(`${channelId}:1`)).toBe(false);
+    expect(host.service.tracks.get(channelId)?.record.owner).toBe(2);
+  });
   test('lowest free number reuses 1, renames cannot change numbering, final host name wins', async () => {
     host.settings.userCap = 0;
     host.settings.reuse = false;
@@ -200,6 +233,39 @@ describe('creation and management', () => {
     expect(host.service.tracks.size).toBe(1);
     expect(host.calls.filter((c) => c.action === 'create')).toHaveLength(2);
   });
+  test('a missed lobby move retries until the browser joins, even with zero delete delay', async () => {
+    host.settings.delay = 0;
+    host.deferMoves = true;
+    const id = await host.create();
+    await advance(500);
+    expect(host.occupancy.get(1)).toContain(1);
+    host.deferMoves = false;
+    await advance(1000);
+    expect(host.occupancy.get(id)).toContain(1);
+    await advance(10000);
+    expect(host.calls.filter((c) => c.action === 'move')).toHaveLength(3);
+    expect(host.channels.has(id)).toBe(true);
+    host.leave(1);
+    await host.flush();
+    await advance(0);
+    expect(host.channels.has(id)).toBe(false);
+  });
+  test('reuse retries a missed move but never pulls the user out of another channel', async () => {
+    const id = await host.create();
+    host.deferMoves = true;
+    host.join(1, 1);
+    await host.flush();
+    host.deferMoves = false;
+    await advance(500);
+    expect(host.occupancy.get(id)).toContain(1);
+    host.deferMoves = true;
+    host.join(1, 1);
+    await host.flush();
+    host.join(1, 99);
+    host.deferMoves = false;
+    await advance(5000);
+    expect(host.occupancy.get(99)).toContain(1);
+  });
   test('duplicate trigger cannot create twice while released move API waits for the browser', async () => {
     host.deferMoves = true;
     host.settings.userCap = 0;
@@ -212,6 +278,9 @@ describe('creation and management', () => {
     host.join(1, 1);
     await host.flush();
     expect(host.calls.filter((c) => c.action === 'create')).toHaveLength(2);
+    await advance(6000);
+    const moves = host.calls.filter((c) => c.action === 'move');
+    expect(moves.map((c) => c.args[1])).toEqual([10, 11, 11, 11, 11]);
   });
   test('target category re-resolves after settings change or category deletion', async () => {
     const id = await host.create();

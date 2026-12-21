@@ -1,6 +1,6 @@
-# Sharkord v0.0.34 release sources
+# Sharkord v0.0.35 release sources
 
-Pinned commit: `861725e8368a5a88f439d767d118985384dc44ec`.
+Pinned commit: `0ab00eb30cfe7087b6c63fd7f96773974acac931`.
 
 See `../docs/RELEASE.md` for source provenance, the barrel-export adaptation,
 and released-host capability evidence. Original license is in `LICENSE`.

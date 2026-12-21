@@ -77,7 +77,7 @@ beforeEach(async () => {
       ownUserId: 2,
       channels: views.map((v) => ({ id: v.id, name: v.name })),
     }),
-    list: async () => ({ ok: true, data: { channels: views } }),
+    list: async () => ({ ok: true, data: { channels: views, lobbies: [] } }),
     enter: async (_id, password) =>
       password === 'correct' ? entry : { ok: false, error: 'Incorrect password.' },
     select: (id) => selected.push(id),

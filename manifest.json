@@ -2,7 +2,7 @@
   "id": "temporary-channels",
   "name": "Temporary Channels",
   "author": "Temporary Channels contributors",
-  "description": "Join-to-create temporary voice channels with graphical owner controls.",
-  "sdkVersion": 2,
-  "version": "2.0.6"
+  "description": "Click-to-create temporary voice channels with graphical owner controls.",
+  "sdkVersion": 3,
+  "version": "2.1.1"
 }
