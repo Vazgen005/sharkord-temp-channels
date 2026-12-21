@@ -22,7 +22,7 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
-После сборки в `dist/` остаётся только `temporary-channels-2.1.1.tar.gz`.
+После сборки в `dist/` остаётся только `temporary-channels-2.1.2.tar.gz`.
 Архив содержит манифест, серверный/клиентский модули, лицензию GPL и уведомления
 сторонних компонентов.
 

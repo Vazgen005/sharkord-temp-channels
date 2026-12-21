@@ -23,7 +23,7 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
-The build leaves only `dist/temporary-channels-2.1.1.tar.gz`. The archive contains
+The build leaves only `dist/temporary-channels-2.1.2.tar.gz`. The archive contains
 the manifest, server/client bundles, GPL license and third-party notices.
 
 Extract the archive into your Sharkord data directory under

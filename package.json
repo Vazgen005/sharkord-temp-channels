@@ -1,7 +1,7 @@
 {
   "name": "sharkord-temporary-channels",
   "description": "Temporary voice channels with graphical controls for Sharkord.",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "license": "GPL-3.0-only",
   "engines": {

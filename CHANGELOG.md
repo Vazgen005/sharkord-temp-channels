@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+
+- Add a transparent-corner logo to the Sharkord plugin menu.
+
 ## 2.1.1
 
 - Replace the welcome bot message with a silent, localized banner above voice chat.
